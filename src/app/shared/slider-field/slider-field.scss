@@ -1,0 +1,32 @@
+:host {
+  display: block;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  > span:first-child {
+    flex: 1;
+  }
+}
+
+input[type='number'] {
+  width: 78px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--field);
+  text-align: right;
+}
+
+input[type='range'] {
+  width: 100%;
+  margin: 6px 0 0;
+  accent-color: var(--accent);
+}
+
+.unit {
+  color: var(--muted);
+}

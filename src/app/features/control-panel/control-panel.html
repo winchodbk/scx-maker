@@ -1,0 +1,593 @@
+<header>
+  <h1>SCX Maker</h1>
+  <button type="button" (click)="tutorial.open()">Tutorial</button>
+</header>
+
+<fieldset id="archivo" [disabled]="state.busy() !== 'idle'">
+  <legend class="visually-hidden">Archivo</legend>
+  <label class="button primary file">
+    {{ state.source() ? 'Abrir otro' : 'Abrir STL o proyecto' }}
+    <input type="file" accept=".stl,.scx" (change)="loadFile($event)" />
+  </label>
+</fieldset>
+
+<div role="status">
+  @if (state.busy() === 'loading') {
+    <p class="muted notice">Leyendo el modelo…</p>
+  } @else if (state.restored()) {
+    <p class="muted notice">He recuperado los ajustes que tenía este coche.</p>
+  }
+</div>
+<div role="alert">
+  @if (state.error(); as error) {
+    <p class="error">{{ error }}</p>
+  }
+</div>
+
+@if (state.source(); as source) {
+  <fieldset class="sections" [disabled]="state.busy() !== 'idle'">
+    <legend class="visually-hidden">Ajustes</legend>
+
+    <section>
+      <h2>Modelo</h2>
+      <p class="muted name">
+        {{ source.fileName }} · {{ source.triangles | number: '1.0-0' }} triángulos
+      </p>
+      @if (source.triangles > slowTriangles) {
+        <p class="warning">
+          Es un modelo muy detallado: generar el coche puede tardar un minuto o más.
+        </p>
+      }
+      <div class="row pairs">
+        <button type="button" (click)="editor.saveProject()">Guardar proyecto</button>
+        <button type="button" (click)="startOver()">Empezar de cero</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">Medida</span></th>
+            @for (axis of axes; track axis) {
+              <th scope="col">{{ axis.toUpperCase() }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">STL</th>
+            @for (axis of axes; track axis) {
+              <td>{{ source.size[axis] | number: '1.0-2' }}</td>
+            }
+          </tr>
+          @if (state.dimensions(); as size) {
+            <tr class="strong">
+              <th scope="row">Escala, mm</th>
+              @for (axis of axes; track axis) {
+                <td>{{ size[axis] | number: '1.1-2' }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section id="orientacion">
+      <h2>Orientación</h2>
+      <div class="row">
+        @for (axis of axes; track axis) {
+          <button type="button" (click)="state.rotate(axis)">{{ axis.toUpperCase() }} 90°</button>
+        }
+      </div>
+      <button type="button" (click)="state.placeOnFloor()">Apoyar en el suelo</button>
+      <label class="field">
+        <span>Largo del coche</span>
+        <select [value]="state.lengthAxis()" (change)="setLengthAxis($event)">
+          <option value="x" [selected]="state.lengthAxis() === 'x'">Eje X</option>
+          <option value="z" [selected]="state.lengthAxis() === 'z'">Eje Z</option>
+        </select>
+      </label>
+    </section>
+
+    <section id="escala">
+      <h2>Escala</h2>
+      <label class="field">
+        <span>Longitud real (mm)</span>
+        <input
+          type="number"
+          min="1"
+          placeholder="Sin escalar"
+          [value]="state.scale().realLengthMm ?? ''"
+          (change)="setRealLength($event)"
+        />
+      </label>
+      <label class="field">
+        <span>Escala</span>
+        <select (change)="selectScale($event)">
+          @for (preset of presets; track preset) {
+            <option
+              [value]="preset"
+              [selected]="!customScale() && preset === state.scale().denominator"
+            >
+              1:{{ preset }}
+            </option>
+          }
+          <option value="custom" [selected]="customScale()">Personalizada</option>
+        </select>
+      </label>
+      @if (customScale()) {
+        <label class="field">
+          <span>Denominador (1:N)</span>
+          <input
+            type="number"
+            min="1"
+            step="any"
+            [value]="state.scale().denominator"
+            (change)="setDenominator($event)"
+          />
+        </label>
+      }
+    </section>
+
+    <section id="ruedas">
+      <h2>Ruedas</h2>
+      @if (state.detected(); as car) {
+        <p class="muted">
+          Ejes colocados según {{ car.from === 'wheels' ? 'las ruedas' : 'los arcos' }} del modelo.
+          Comprueba que el morro esté bien; si no, intercambia delante y detrás.
+        </p>
+      } @else {
+        <p class="warning">No se han reconocido las ruedas del modelo: coloca los ejes a mano.</p>
+      }
+      @let wheels = state.wheels();
+      <p class="readout">
+        <span>Distancia entre ejes</span>
+        <strong>{{ state.wheelbase() | number: '1.1-1' }} mm</strong>
+      </p>
+      @for (axle of axles; track axle.name) {
+        <div class="axle" role="group" [attr.aria-label]="axle.label">
+          <h3 [class]="axle.name">{{ axle.label }}</h3>
+          <label class="field">
+            <span>Tipo</span>
+            <select (change)="setMount(axle.name, $event)">
+              @for (mount of mounts; track mount.value) {
+                <option [value]="mount.value" [selected]="mount.value === wheels[axle.name].mount">
+                  {{ mount.label }}
+                </option>
+              }
+            </select>
+          </label>
+          <app-slider-field
+            label="Posición desde el centro"
+            [min]="axle.name === 'front' ? 0 : -state.carLength() / 2"
+            [max]="axle.name === 'front' ? state.carLength() / 2 : 0"
+            [value]="wheels[axle.name].position"
+            (valueChange)="state.updateAxle(axle.name, { position: $event })"
+          />
+          <app-slider-field
+            label="Diámetro"
+            positive
+            [min]="1"
+            [max]="state.carLength() / 3"
+            [value]="wheels[axle.name].diameter"
+            (valueChange)="state.updateAxle(axle.name, { diameter: $event })"
+          />
+          @if (wheels[axle.name].mount === 'arch') {
+            <app-slider-field
+              label="Ancho del corte"
+              positive
+              [min]="1"
+              [max]="state.carWidth() * 1.5"
+              [value]="wheels[axle.name].width"
+              (valueChange)="state.updateAxle(axle.name, { width: $event })"
+            />
+          } @else if (wheels[axle.name].mount === 'open') {
+            <app-slider-field
+              label="Ancho de la rueda del modelo"
+              positive
+              [min]="1"
+              [max]="state.carWidth() / 2"
+              [value]="wheels[axle.name].wheelWidth"
+              (valueChange)="state.updateAxle(axle.name, { wheelWidth: $event })"
+            />
+          }
+          <app-slider-field
+            label="Ancho entre caras de las ruedas"
+            positive
+            [min]="state.carWidth() / 3"
+            [max]="state.carWidth() * 1.2"
+            [value]="wheels[axle.name].track"
+            (valueChange)="state.updateAxle(axle.name, { track: $event })"
+          />
+          <app-slider-field
+            label="Altura"
+            [min]="0"
+            [max]="state.dimensions()?.y ?? 0"
+            [value]="wheels[axle.name].height"
+            (valueChange)="state.updateAxle(axle.name, { height: $event })"
+          />
+        </div>
+      }
+      <button type="button" (click)="state.flipFront()">Intercambiar delante y detrás</button>
+      @if (archesTooNarrow()) {
+        <p class="warning">
+          Algún cilindro no sobresale del coche ({{ state.carWidth() | number: '1.1-1' }} mm de
+          ancho): el hueco puede no abrirse por los laterales.
+        </p>
+      }
+      <button type="button" (click)="state.resetWheels()">Restablecer medidas</button>
+    </section>
+
+    <section id="base">
+      <h2>Base y vaciado</h2>
+      @let shell = state.shell();
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="shell.cutBase"
+          (change)="state.updateShell({ cutBase: isChecked($event) })"
+        />
+        Cortar la base recta
+      </label>
+      @if (shell.cutBase) {
+        <app-slider-field
+          label="Altura del corte"
+          [min]="0"
+          [max]="(state.dimensions()?.y ?? 0) / 2"
+          [value]="shell.baseHeight"
+          (valueChange)="state.updateShell({ baseHeight: $event })"
+        />
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="shell.hollow"
+            (change)="state.updateShell({ hollow: isChecked($event) })"
+          />
+          Vaciar el interior
+        </label>
+        @if (shell.hollow) {
+          <app-slider-field
+            label="Grosor de pared"
+            positive
+            [min]="0.4"
+            [max]="4"
+            [value]="shell.thickness"
+            (valueChange)="state.updateShell({ thickness: $event })"
+          />
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="shell.rebuild"
+              (change)="state.updateShell({ rebuild: isChecked($event) })"
+            />
+            Reconstruir la carrocería
+          </label>
+          @if (shell.rebuild) {
+            <p class="muted">
+              Rehace la superficie de los modelos abiertos o hechos de láminas para que se puedan
+              imprimir. Tarda más y suaviza los detalles muy pequeños.
+            </p>
+          }
+        }
+      }
+    </section>
+
+    <section id="piezas">
+      <h2>Lunas, luces y rejillas</h2>
+      @if (!state.hollow()) {
+        <p class="muted">Activa el corte de la base y el vaciado para separar piezas.</p>
+      } @else if (tool.mode() === 'off') {
+        <button type="button" (click)="editor.findPieces()">
+          {{ state.busy() === 'searching' ? 'Buscando…' : 'Buscar lunas y luces' }}
+        </button>
+        <div role="status">
+          @if (tool.found() === 0) {
+            <p class="muted">
+              No he encontrado {{ state.pieces().length > 0 ? 'nada más' : 'ninguna' }}. Puedes
+              señalarlas tú con los botones de abajo.
+            </p>
+          } @else if (state.pieces().length > 0) {
+            <p class="muted">
+              Comprueba las piezas marcadas: cambia el tipo o quita las que sobren, y añade las que
+              falten.
+            </p>
+          } @else {
+            <p class="muted">También puedes señalar tú lo que quieras imprimir aparte.</p>
+          }
+        </div>
+        <div class="row pairs">
+          @for (option of kinds; track option.value) {
+            <button
+              type="button"
+              (click)="startTool(option.value === 'glass' ? 'click' : 'draw', option.value)"
+            >
+              + {{ option.label }}
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="row pairs" role="group" aria-label="Tipo de pieza">
+          @for (option of kinds; track option.value) {
+            <button
+              type="button"
+              [attr.aria-pressed]="tool.kind() === option.value"
+              (click)="tool.kind.set(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+        <div class="row pairs" role="group" aria-label="Forma de señalar">
+          <button
+            type="button"
+            [attr.aria-pressed]="tool.mode() === 'click'"
+            (click)="tool.start('click')"
+          >
+            Un clic
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="tool.mode() === 'draw'"
+            (click)="tool.start('draw')"
+          >
+            Dibujar
+          </button>
+        </div>
+        @if (tool.mode() === 'click') {
+          <p class="muted">
+            Haz clic en el centro de la zona. Si la zona se queda corta, sube la sensibilidad; si se
+            sale, bájala o usa «Dibujar».
+          </p>
+          <app-slider-field
+            label="Sensibilidad"
+            unit="°"
+            positive
+            [min]="1"
+            [max]="40"
+            [value]="tool.angle()"
+            (valueChange)="tool.angle.set($event)"
+          />
+        } @else {
+          <p class="muted">
+            Marca el borde con varios clics, en orden. Arrastra para girar la vista entre clics.
+          </p>
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="tool.curved()"
+              (change)="tool.curved.set(isChecked($event))"
+            />
+            Borde curvo
+          </label>
+          <button type="button" [disabled]="tool.points().length === 0" (click)="tool.undoPoint()">
+            Quitar último punto
+          </button>
+        }
+        <div class="row pairs">
+          <button
+            type="button"
+            class="primary"
+            [disabled]="tool.region() === null"
+            (click)="tool.add()"
+          >
+            Añadir pieza
+          </button>
+          <button type="button" (click)="tool.start('off')">Terminar</button>
+        </div>
+      }
+      @if (state.pieces().length > 0) {
+        <ul class="pieces">
+          @for (piece of state.pieces(); track piece.id) {
+            <li
+              (mouseenter)="state.highlighted.set(piece.id)"
+              (mouseleave)="state.highlighted.set(null)"
+              (focusin)="state.highlighted.set(piece.id)"
+              (focusout)="state.highlighted.set(null)"
+            >
+              <span class="dot" [style.background]="state.colors()[piece.kind]"></span>
+              <select
+                [attr.aria-label]="'Tipo de ' + piece.name"
+                (change)="setPieceKind(piece.id, $event)"
+              >
+                @for (option of kinds; track option.value) {
+                  <option [value]="option.value" [selected]="option.value === piece.kind">
+                    {{ option.label }} {{ piece.id }}
+                  </option>
+                }
+              </select>
+              <button
+                type="button"
+                [attr.aria-label]="'Quitar ' + piece.name"
+                (click)="removePiece(piece.id)"
+              >
+                Quitar
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section id="chasis">
+      <h2>Chasis</h2>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="state.withChassis()"
+          (change)="state.setWithChassis(isChecked($event))"
+        />
+        Generar chasis (Scalextric, motor en línea)
+      </label>
+      @if (state.withChassis()) {
+        @if (!state.hollow()) {
+          <p class="muted">Activa el corte de la base y el vaciado para generar el chasis.</p>
+        }
+        <label class="field">
+          <span>Motor</span>
+          <select (change)="setMotor($event)">
+            @for (option of motors; track option.label) {
+              <option [value]="$index" [selected]="$index === motor()">{{ option.label }}</option>
+            }
+            @if (motor() === -1) {
+              <option value="-1" selected>A medida</option>
+            }
+          </select>
+        </label>
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="state.extras().magnet"
+            (change)="state.updateExtras({ magnet: isChecked($event) })"
+          />
+          Hueco para un imán
+        </label>
+      }
+      <label class="field">
+        <span>Guía</span>
+        <select (change)="setGuide($event)">
+          @for (style of guideStyles; track style.value) {
+            <option [value]="style.value" [selected]="state.extras().guide === style.value">
+              {{ style.label }}
+            </option>
+          }
+          <option value="" [selected]="state.extras().guide === null">Sin guía</option>
+        </select>
+      </label>
+    </section>
+
+    <section id="interior">
+      <h2>Interior y luces</h2>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="state.extras().interior"
+          (change)="state.updateExtras({ interior: isChecked($event) })"
+        />
+        Interior con piloto
+      </label>
+      @if (state.extras().interior && state.openWheels()) {
+        <p class="muted">En un fórmula no se genera: el habitáculo ya está en el modelo.</p>
+      } @else if (state.extras().interior) {
+        @if (!hasGlass()) {
+          <p class="muted">Se generará cuando marques las lunas: sin ellas no se vería.</p>
+        }
+        <div class="row pairs" role="group" aria-label="Lado del volante">
+          @for (option of driverSides; track option.value) {
+            <button
+              type="button"
+              [attr.aria-pressed]="state.extras().driverSide === option.value"
+              (click)="state.updateExtras({ driverSide: option.value })"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      }
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="state.extras().leds"
+          (change)="state.updateExtras({ leds: isChecked($event) })"
+        />
+        Alojamiento para LED en las luces
+      </label>
+    </section>
+
+    <section id="llantas">
+      <h2>Llantas</h2>
+      <label class="field">
+        <span>Modelo</span>
+        <select (change)="setRimStyle($event)">
+          @for (style of rimStyles; track style.value) {
+            <option [value]="style.value" [selected]="state.rimStyle() === style.value">
+              {{ style.label }}
+            </option>
+          }
+          <option value="" [selected]="state.rimStyle() === null">Sin llantas</option>
+        </select>
+      </label>
+    </section>
+
+    <section id="medidas">
+      <h2>Medidas de las piezas</h2>
+      <p class="warning">
+        Medidas aproximadas, sin comprobar con piezas reales. Imprime antes la prueba de encaje.
+      </p>
+      <button type="button" (click)="editor.exportFitTest()">Descargar prueba de encaje</button>
+      <details>
+        <summary>Ajustar medidas (mm)</summary>
+        @for (part of parts; track part.key) {
+          <label class="field">
+            <span>{{ part.label }}</span>
+            <input
+              type="number"
+              min="0.1"
+              step="0.05"
+              [value]="state.partsProfile()[part.key]"
+              (change)="setPart(part.key, $event)"
+            />
+          </label>
+        }
+        <button type="button" (click)="state.resetParts()">Volver a las medidas de serie</button>
+      </details>
+    </section>
+
+    <section>
+      <h2>Mover con el ratón</h2>
+      <div class="row pairs">
+        @for (option of gizmoOptions; track option.value) {
+          <button
+            type="button"
+            [attr.aria-pressed]="state.gizmo() === option.value"
+            (click)="state.gizmo.set(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
+    </section>
+  </fieldset>
+
+  <footer id="acciones">
+    @if (state.result(); as result) {
+      @for (warning of result.warnings; track warning) {
+        <p class="warning">{{ warning }}</p>
+      }
+      <button
+        type="button"
+        class="primary"
+        [disabled]="state.busy() !== 'idle'"
+        (click)="editor.export3mf()"
+      >
+        {{ state.busy() === 'exporting' ? 'Preparando…' : 'Descargar todo en 3MF' }}
+      </button>
+      <div class="row pairs">
+        @for (part of exports; track part.value) {
+          @if (has(part.value)) {
+            <div class="part">
+              <input
+                type="color"
+                [attr.aria-label]="'Color: ' + part.label"
+                [title]="'Color: ' + part.label"
+                [value]="state.colors()[part.value]"
+                (input)="setColor(part.value, $event)"
+              />
+              <button type="button" (click)="editor.exportStl(part.value)">{{ part.label }}</button>
+            </div>
+          }
+        }
+      </div>
+      <div class="row pairs">
+        <button type="button" (click)="editor.exportStl('all')">Todo en un STL</button>
+        <button type="button" (click)="state.discardResult()">Volver a editar</button>
+      </div>
+    } @else {
+      <button
+        type="button"
+        class="primary"
+        [disabled]="state.busy() !== 'idle'"
+        (click)="editor.buildModel()"
+      >
+        {{ state.busy() === 'cutting' ? 'Generando…' : 'Generar coche' }}
+      </button>
+    }
+  </footer>
+}
