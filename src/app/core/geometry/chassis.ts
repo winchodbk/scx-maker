@@ -641,7 +641,8 @@ function rootedTower(layout: Layout, body: Skin, z: number, start: number): Moun
   if (anchored < points.length * 0.7) {
     return null;
   }
-  const solid = cylinder(POST_RADIUS, start, top, [0, z]);
+  // Un poco descentrada: en modelos simétricos coincidiría con los vértices del plano medio.
+  const solid = cylinder(POST_RADIUS, start, top, [0.017, z + 0.013]);
   return [{ solid, center: [0, z], height: ROOTED }];
 }
 

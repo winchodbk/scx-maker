@@ -4,6 +4,7 @@ import type { Vec3 } from '../models/car.model';
 import type { RimSettings, RimStyle } from '../models/rim.model';
 import { soupBrush, subtract } from './brushes';
 import { cleanSoup, geometryFromPositions, toTriangleSoup } from './mesh.utils';
+import { sealMesh } from './seal';
 
 const SEGMENTS = 96;
 /** Grosor de la cara vista; también tapa el agujero del eje por fuera. */
@@ -82,7 +83,7 @@ export function buildRim(settings: RimSettings, mirrored = false): Float32Array<
   windows.rotateX(-Math.PI / 2).translate(0, -0.6, 0);
   // Las ventanas no se tocan entre sí: se restan todas a la vez.
   const result = subtract(soupBrush(cleanSoup(blank)), soupBrush(cleanSoup(windows)));
-  return toTriangleSoup(result.geometry);
+  return sealMesh(toTriangleSoup(result.geometry));
 }
 
 function windowShapes(style: RimStyle, from: number, to: number, mirrored: boolean): Shape[] {

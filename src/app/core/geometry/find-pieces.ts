@@ -11,6 +11,8 @@ export interface FoundPiece {
 /** Aristas más marcadas que esto (grados) separan una zona de otra. */
 const CREASE = 12;
 
+const UP = new Vector3(0, 1, 0);
+
 /** Una pieza más estrecha (mm a 1:32) no se puede imprimir ni pegar. */
 const MIN_SIZE = 1.2;
 
@@ -52,6 +54,11 @@ export function findPieces(
     list.filter(({ zone }) => skin.seesOutside(zone.largest, zone.normal));
   const found: FoundPiece[] = [];
   const unit = size[lengthAxis] / 140; // 1 mm a escala 1:32.
+  const ahead = new Vector3(lengthAxis === 'x' ? 1 : 0, 0, lengthAxis === 'x' ? 0 : 1);
+  /** Alerones: planchas finas en la cola con aire libre también por detrás. */
+  const isWing = ({ zone, x }: Candidate) =>
+    x < -0.3 &&
+    skin.isPlate(zone.largest, zone.normal, 3 * unit, [UP, ahead, ahead.clone().negate()]);
   const add = (kind: PieceKind, { zone }: Candidate, both: boolean) => {
     const region = skin.regionFromTriangles(zone.triangles);
     if (!region || thinnest(region) < MIN_SIZE * unit) {
@@ -68,10 +75,10 @@ export function findPieces(
   // Parabrisas y luneta: anchos, centrados, altos e inclinados.
   const screens = all.filter(
     ({ y, z, width, area, fill }) =>
-      y > 0.68 && Math.abs(z) < 0.03 && width > 0.5 && area > 0.025 && fill > 0.6,
+      y > 0.68 && Math.abs(z) < 0.03 && width > 0.38 && area > 0.025 && fill > 0.6,
   );
   for (const sign of [1, -1]) {
-    const [largest] = bySize(seen(screens.filter(({ nx }) => nx * sign > 0.2)));
+    const [largest] = bySize(seen(screens.filter((one) => one.nx * sign > 0.2 && !isWing(one))));
     if (largest) add('glass', largest, false);
   }
 
@@ -80,6 +87,7 @@ export function findPieces(
   // Ventanillas.
   pairs
     .filter(({ y, nz, area, fill }) => y > 0.68 && nz > 0.75 && area > 0.004 && fill > 0.45)
+    .filter((one) => !isWing(one))
     .forEach((one) => add('glass', one, true));
 
   // Luces: pequeñas, macizas y en las esquinas.

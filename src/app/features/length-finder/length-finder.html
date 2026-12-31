@@ -1,0 +1,51 @@
+<details>
+  <summary>Buscar longitud</summary>
+  <form (submit)="search($event, text.value, year.valueAsNumber)">
+    <input #text type="text" aria-label="Marca y modelo" placeholder="Marca y modelo" required />
+    <input #year type="number" aria-label="Año" placeholder="Año" min="1900" max="2100" />
+    <button type="submit" [disabled]="searching()">
+      {{ searching() ? 'Buscando…' : 'Buscar' }}
+    </button>
+  </form>
+  <p class="muted">
+    Se consulta en NHTSA y Wikidata. Solo se envía lo que escribas aquí, nunca tu modelo.
+  </p>
+  <div role="status">
+    @if (result(); as result) {
+      @if (result.specs.length === 0 && result.failed.length === 0) {
+        <p>No lo he encontrado. Prueba con otro nombre o año, o escribe la longitud a mano.</p>
+      }
+      @if (result.failed.length > 0) {
+        <p class="warning">
+          {{ result.failed.join(' y ') }} no
+          {{ result.failed.length > 1 ? 'responden' : 'responde' }}. Prueba más tarde.
+        </p>
+      }
+      @if (!result.withYear) {
+        <p class="muted">
+          Añade el año para buscar también en NHTSA, que tiene más coches de calle.
+        </p>
+      }
+    }
+  </div>
+  @if (result(); as result) {
+    <ul>
+      @for (spec of result.specs; track $index) {
+        <li>
+          <button type="button" [attr.aria-pressed]="spec === chosen()" (click)="pick(spec)">
+            <span>{{ spec.name }}</span>
+            <strong>{{ spec.lengthMm | number: '1.0-0' }} mm</strong>
+            <small>{{ spec.source }}</small>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</details>
+@if (mismatch(); as wheelbase) {
+  <p class="warning">
+    La distancia entre ejes no cuadra: el coche real tiene {{ wheelbase.real | number: '1.0-0' }} mm
+    y el modelo, {{ wheelbase.model | number: '1.0-0' }}. Comprueba la versión elegida y la posición
+    de los ejes.
+  </p>
+}

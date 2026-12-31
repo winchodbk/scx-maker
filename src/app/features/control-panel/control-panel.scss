@@ -3,21 +3,42 @@
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 16px 0;
-  border-right: 1px solid var(--border);
+  padding: 0 20px;
   background: var(--panel);
 }
 
 header {
   display: flex;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin: 0 -20px 16px;
+  padding: 16px 20px 26px;
+  // Bandera a cuadros a lo ancho del menú.
+  background:
+    repeating-conic-gradient(#e8eaee 0 25%, #15181d 0 50%) 0 100% / 12px 12px repeat-x,
+    linear-gradient(120deg, #3a2417, #1a1d23 65%);
+
+  img {
+    flex: none;
+  }
+
+  button {
+    margin-left: auto;
+  }
 }
 
 h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 23px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+
+  em {
+    color: var(--accent);
+  }
 }
 
 h2 {
@@ -62,11 +83,54 @@ fieldset {
   border: 0;
 }
 
-section {
+// Solo hay un apartado abierto a la vez: comparten `name`.
+.step {
+  border-bottom: 1px solid var(--border);
+
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::before {
+      content: '';
+      flex: none;
+      width: 7px;
+      height: 7px;
+      margin-right: 2px;
+      border: solid var(--muted);
+      border-width: 0 2px 2px 0;
+      transform: rotate(-45deg);
+    }
+
+    h2 {
+      flex: none;
+    }
+
+    span {
+      min-width: 0;
+      margin-left: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &[open] > summary::before {
+    transform: rotate(45deg);
+  }
+}
+
+.body {
   display: grid;
   gap: 10px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 2px 0 16px;
 }
 
 button,
@@ -196,12 +260,12 @@ summary {
   cursor: pointer;
 }
 
-details button {
+.more button {
   width: 100%;
   margin-top: 10px;
 }
 
-details .field {
+.more .field {
   margin-top: 8px;
 
   input {
@@ -298,4 +362,16 @@ footer {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+.examples {
+  margin-top: 10px;
+
+  .row {
+    margin-top: 8px;
+  }
+
+  button {
+    padding-inline: 4px;
+  }
 }

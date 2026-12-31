@@ -9,20 +9,27 @@ import {
   type WheelMount,
 } from '../../core/models/car.model';
 import { MOTORS, type PartsProfile } from '../../core/models/chassis.model';
+import { EXAMPLES } from '../../core/models/example.model';
 import { type ExportKind, PIECE_KINDS, type PieceKind } from '../../core/models/piece.model';
-import { GUIDE_STYLES, type GuideStyle } from '../../core/models/extras.model';
+import {
+  FIGURES,
+  type FigureKind,
+  GUIDE_STYLES,
+  type GuideStyle,
+} from '../../core/models/extras.model';
 import { RIM_STYLES, type RimStyle } from '../../core/models/rim.model';
 import { EditorService } from '../../core/services/editor.service';
 import { PieceToolService, type PieceToolMode } from '../../core/services/piece-tool.service';
 import { StateService } from '../../core/services/state.service';
 import { TutorialService } from '../../core/services/tutorial.service';
+import { LengthFinder } from '../length-finder/length-finder';
 import { SliderField } from '../../shared/slider-field/slider-field';
 
 const PRESETS: readonly number[] = [32, 24, 43];
 
 @Component({
   selector: 'app-control-panel',
-  imports: [DecimalPipe, SliderField],
+  imports: [DecimalPipe, LengthFinder, SliderField],
   templateUrl: './control-panel.html',
   styleUrl: './control-panel.scss',
 })
@@ -32,6 +39,7 @@ export class ControlPanel {
   protected readonly tool = inject(PieceToolService);
   protected readonly tutorial = inject(TutorialService);
 
+  protected readonly examples = EXAMPLES;
   protected readonly presets = PRESETS;
   protected readonly axes: readonly Axis[] = ['x', 'y', 'z'];
   protected readonly axles: readonly { name: AxleName; label: string }[] = [
@@ -54,6 +62,7 @@ export class ControlPanel {
   protected readonly slowTriangles = 500_000;
   protected readonly rimStyles = RIM_STYLES;
   protected readonly guideStyles = GUIDE_STYLES;
+  protected readonly figures = FIGURES;
   protected readonly driverSides = [
     { value: 'left', label: 'Volante a la izquierda' },
     { value: 'right', label: 'Volante a la derecha' },
@@ -188,6 +197,11 @@ export class ControlPanel {
     this.state.setRimStyle(value === '' ? null : (value as RimStyle));
   }
 
+  protected setFigure(event: Event): void {
+    const figure = (event.target as HTMLSelectElement).value as FigureKind;
+    this.state.updateExtras({ figure });
+  }
+
   protected setGuide(event: Event): void {
     const { value } = event.target as HTMLSelectElement;
     this.state.updateExtras({ guide: value === '' ? null : (value as GuideStyle) });
@@ -215,6 +229,18 @@ export class ControlPanel {
 
   protected setColor(kind: ExportKind, event: Event): void {
     this.state.setColor(kind, (event.target as HTMLInputElement).value);
+  }
+
+  protected readonly rimLabel = computed(
+    () => RIM_STYLES.find(({ value }) => value === this.state.rimStyle())?.label ?? 'Ninguna',
+  );
+
+  /** Al cerrar el apartado, el ratón vuelve a servir solo para girar la vista. */
+  protected stopOnClose(event: Event): void {
+    if (!(event.target as HTMLDetailsElement).open) {
+      this.tool.start('off');
+      this.state.gizmo.set('none');
+    }
   }
 
   protected isChecked(event: Event): boolean {

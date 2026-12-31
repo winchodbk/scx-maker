@@ -1,0 +1,96 @@
+:host(app-race-loader) {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  max-width: calc(100% - 24px);
+  padding: 20px 24px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgb(29 33 40 / 92%);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+  // Los trabajos muy cortos terminan antes de que llegue a verse.
+  animation: appear 0.2s 0.15s backwards;
+}
+
+p {
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+:host(app-infinity-circuit) {
+  position: relative;
+  display: block;
+  width: 320px;
+  height: 150px;
+}
+
+svg {
+  display: block;
+  width: 320px;
+  height: 150px;
+}
+
+path {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.kerb {
+  stroke: #d8dce3;
+  stroke-width: 29;
+  stroke-dasharray: 7 7;
+}
+
+.road {
+  stroke: #3a404b;
+  stroke-width: 25;
+}
+
+.rail {
+  stroke: #9aa3b2;
+  stroke-width: 3.4;
+}
+
+.slot {
+  stroke: #0d0f13;
+  stroke-width: 1.4;
+}
+
+// Visto desde arriba, con el morro hacia la derecha.
+.car {
+  position: absolute;
+  top: -5px;
+  left: -10px;
+  width: 20px;
+  height: 10px;
+  border-radius: 3px 5px 5px 3px;
+  background:
+    linear-gradient(#15181d, #15181d) 11px 50% / 3px 7px no-repeat,
+    linear-gradient(#15181d, #15181d) 3px 50% / 2px 6px no-repeat,
+    linear-gradient(#fff, #fff) 0 50% / 100% 2px no-repeat,
+    var(--paint);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 50%);
+  will-change: transform;
+}
+
+@media (max-width: 760px) {
+  .card {
+    padding: 10px 14px;
+  }
+}

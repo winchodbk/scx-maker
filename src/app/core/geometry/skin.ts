@@ -109,6 +109,31 @@ export class Skin {
     return this.raycast(center, direction) === null;
   }
 
+  /** Si bajo el triángulo hay menos de `thickness` y detrás se sale al aire por alguna dirección. */
+  isPlate(
+    triangle: number,
+    normal: Vector3,
+    thickness: number,
+    directions: readonly Vector3[],
+  ): boolean {
+    const center = new Vector3();
+    const corner = new Vector3();
+    for (const k of [0, 3, 6]) center.add(corner.fromArray(this.positions, triangle * 9 + k));
+    center.divideScalar(3);
+    const inward = normal.clone().negate();
+    const start = center.clone().addScaledVector(inward, 1e-3 * thickness);
+    const back = this.raycast(start, inward);
+    if (!back) {
+      return true;
+    }
+    const exit = new Vector3(back.point.x, back.point.y, back.point.z);
+    if (exit.distanceTo(center) > thickness) {
+      return false;
+    }
+    exit.addScaledVector(inward, 0.1 * thickness);
+    return directions.some((direction) => this.raycast(exit, direction) === null);
+  }
+
   /** Cuánto sobresale (en `n`) lo que rodea a la zona respecto a su borde; mediana del contorno. */
   recess({ frame, outline, low, high }: SkinRegion, margin: number): number {
     const [cu, cv] = [0, 1].map((k) => outline.reduce((sum, p) => sum + p[k], 0) / outline.length);

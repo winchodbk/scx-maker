@@ -38,7 +38,7 @@ src/app/
 │       ├── piece-tool.service    Selección de lunas y luces sobre el modelo
 │       ├── tutorial.service      Paso actual del tutorial
 │       └── editor.service        Casos de uso: cargar, generar, exportar
-├── features/        control-panel, tutorial, viewport-3d
+├── features/        control-panel, length-finder, tutorial, viewport-3d
 └── shared/          slider-field
 ```
 
@@ -84,6 +84,15 @@ src/app/
   lunas y luces»: la superficie se divide por
   sus aristas marcadas y cada zona se clasifica por posición, tamaño, inclinación y simetría. Solo
   funciona si el modelo separa esas zonas con una arista; si no, se señalan a mano.
+- Longitud real (`services/car-specs.service.ts`): bajo demanda, busca en la API de NHTSA (coches
+  vendidos en Canadá desde 1971; necesita el año) y en Wikidata. Son gratuitas y sin clave. Solo se
+  envía el texto de la búsqueda.
+- Coches de ejemplo (`public/ejemplos`): tres diseños inventados que genera `npm run ejemplos`
+  (`scripts/coches-ejemplo.mjs`).
+- Figuras (`geometry/driver.ts`): calle, rally, rally con copiloto y fórmula. Se imprimen de pie y sin
+  soportes: los brazos bajan macizos hasta la base y los salientes llevan la cara inferior a 45°.
+- Sellado (`geometry/seal.ts`): antes de entregar cada malla se funden vértices, se casan aristas y se
+  tapan huecos, para que el laminador no pida repararla. `badEdges` cuenta las que señalaría.
 - Exportación 3MF (`geometry/three-mf.ts`): un objeto por pieza, con nombre y color.
 - Reparto del trabajo (`services/geometry-csg.service.ts`): primero se calculan la cavidad y el
   chasis; después, la carrocería y las piezas a la vez, en varios workers.

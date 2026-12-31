@@ -6,8 +6,12 @@ import type { PieceFit, SkinRegion } from './piece.model';
 /** Hueco de las dos ruedas de un eje: cilindro horizontal, perpendicular al largo del coche. */
 export interface CylinderTool {
   readonly kind: 'cylinder';
-  /** Solo `arch` corta de lado a lado. */
   readonly mount: WheelMount;
+  /**
+   * En `arch`, distancia al centro hasta la que no se corta la piel: entre las ruedas puede
+   * haber un capó más bajo que ellas. Sin ella, el corte va de lado a lado.
+   */
+  readonly inner?: number;
   /** Ancho de cada rueda descubierta. */
   readonly wheelWidth: number;
   readonly center: Vec3;

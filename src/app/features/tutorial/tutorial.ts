@@ -66,6 +66,9 @@ export class Tutorial {
       if (!element) {
         return;
       }
+      if (element instanceof HTMLDetailsElement) {
+        element.open = true; // Cierra el que estuviera abierto.
+      }
       element.classList.add('tutorial-target');
       element.scrollIntoView({ block: 'nearest' });
       onCleanup(() => element.classList.remove('tutorial-target'));

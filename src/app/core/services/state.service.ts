@@ -207,9 +207,20 @@ export class StateService {
   /** Datos del interior con piloto, o `null` si no se genera. */
   readonly interior = computed<InteriorSettings | null>(() => {
     const size = this.dimensions();
-    const { interior, driverSide } = this._extras();
-    if (!size || !interior || !this.hollow() || this.openWheels()) {
+    const { interior, driverSide, figure } = this._extras();
+    if (!size || !interior || !this.hollow()) {
       return null;
+    }
+    const common = {
+      carAxis: this._lengthAxis(),
+      forward: this._frontSign(),
+      scale: 32 / this._scale().denominator,
+      driverSide,
+      openWheels: this.openWheels(),
+      figure,
+    };
+    if (common.openWheels) {
+      return { ...common, trayTop: 0, motorTop: 0 };
     }
     const { y } = this._carPosition();
     const heights = this._pieces()
@@ -222,12 +233,9 @@ export class StateService {
     const trayTop = Math.min(...heights) * this.factor() + y - FILAMENT_FIT.flangeWidth - 0.3;
     const { rearTyreDiameter, motorHeight } = this._partsProfile();
     return {
-      carAxis: this._lengthAxis(),
-      forward: this._frontSign(),
+      ...common,
       trayTop,
       motorTop: (rearTyreDiameter + motorHeight) / 2 + 0.4,
-      scale: 32 / this._scale().denominator,
-      driverSide,
     };
   });
 
@@ -263,10 +271,12 @@ export class StateService {
     const { front, rear } = this._wheels();
     const carAxis = this._lengthAxis();
     const forward = this.forward();
+    const { tyreWidth } = this._partsProfile();
     const tool = (axle: AxleSettings): CylinderTool => ({
       kind: 'cylinder',
       mount: axle.mount,
       wheelWidth: axle.wheelWidth,
+      inner: Math.max(0, axle.track / 2 - Math.max(axle.wheelWidth, tyreWidth) - 1.5),
       center: { x: forward.x * axle.position, y: axle.height, z: forward.z * axle.position },
       diameter: axle.diameter,
       length: axle.mount === 'open' ? axle.track : axle.width,

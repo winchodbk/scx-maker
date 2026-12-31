@@ -5,6 +5,7 @@ import { bakePlacement, geometryFromPositions } from '../geometry/mesh.utils';
 import { arrangeForPrinting, layOutForPrinting } from '../geometry/print-layout';
 import { buildTestRim, buildWheels } from '../geometry/rims';
 import { placeRegion } from '../geometry/skin';
+import type { ExampleCar } from '../models/example.model';
 import type { BusyState } from '../models/car.model';
 import {
   type BuiltPiece,
@@ -46,18 +47,36 @@ export class EditorService {
   private readonly project = inject(ProjectService);
 
   loadFile(file: File): Promise<void> {
+    return this.run('loading', () => this.open(file));
+  }
+
+  /** Abre uno de los coches que trae la aplicación. */
+  loadExample({ file, realLengthMm, figure }: ExampleCar): Promise<void> {
     return this.run('loading', async () => {
-      const opened = await this.project.open(file);
-      const geometry = this.stl.parse(opened.stl);
-      this.project.track(null); // Los cambios de la carga no son del coche anterior.
-      this.state.loadCar(opened.name, geometry);
-      const settings = opened.settings ?? this.project.recall(opened);
-      if (settings) {
-        this.state.restore(settings);
+      const response = await fetch(`ejemplos/${file}`).catch(() => null);
+      if (!response?.ok) {
+        throw new Error('No se ha podido descargar el coche de ejemplo.');
       }
-      this.state.restored.set(settings !== null);
-      this.project.track(opened);
+      await this.open(new File([await response.blob()], file), realLengthMm);
+      if (!this.state.restored()) {
+        this.state.updateExtras({ figure });
+      }
     });
+  }
+
+  private async open(file: File, realLengthMm?: number): Promise<void> {
+    const opened = await this.project.open(file);
+    const geometry = this.stl.parse(opened.stl);
+    this.project.track(null); // Los cambios de la carga no son del coche anterior.
+    this.state.loadCar(opened.name, geometry);
+    const settings = opened.settings ?? this.project.recall(opened);
+    if (settings) {
+      this.state.restore(settings);
+    } else if (realLengthMm) {
+      this.state.updateScale({ realLengthMm });
+    }
+    this.state.restored.set(settings !== null);
+    this.project.track(opened);
   }
 
   /** Olvida lo guardado de este coche y vuelve a la detección automática. */
@@ -132,18 +151,26 @@ export class EditorService {
           printUp: { x: 0, y: 1, z: 0 },
         });
       }
-      if (result.interior && result.interior.tray.length > 0) {
+      if (result.interior) {
         const { tray, driver } = result.interior;
+        const isPair = extras.figure === 'rallyPair' && !this.state.openWheels();
         const upright = { printUp: { x: 0, y: 1, z: 0 } };
-        parts.push({
-          kind: 'interior',
-          name: 'Interior',
-          geometry: geometryFromPositions(tray),
-          ...upright,
-        });
+        if (tray.length > 0) {
+          parts.push({
+            kind: 'interior',
+            name: 'Interior',
+            geometry: geometryFromPositions(tray),
+            ...upright,
+          });
+        }
         if (driver) {
           const geometry = geometryFromPositions(driver);
-          parts.push({ kind: 'driver', name: 'Piloto (figura)', geometry, ...upright });
+          parts.push({
+            kind: 'driver',
+            name: isPair ? 'Piloto y copiloto' : 'Piloto',
+            geometry,
+            ...upright,
+          });
         }
       }
       const mechanics = this.state.mechanics();

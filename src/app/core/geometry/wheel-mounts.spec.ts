@@ -1,4 +1,4 @@
-import { BoxGeometry, type BufferGeometry, CylinderGeometry } from 'three';
+import { BoxGeometry, type BufferGeometry, CylinderGeometry, Vector3 } from 'three';
 import type { WheelMount } from '../models/car.model';
 import type { CutTool, CylinderTool } from '../models/csg.model';
 import { FILAMENT_FIT } from '../models/piece.model';
@@ -6,8 +6,9 @@ import { bridgeParts } from './join-parts';
 import { buildModel } from './csg';
 import { detectCar } from './detect';
 import { dropStand } from './loose-parts';
-import { toTriangleSoup } from './mesh.utils';
+import { geometryFromPositions, toTriangleSoup } from './mesh.utils';
 import { isBroken } from './rebuild';
+import { Skin } from './skin';
 import { openEdges, volume } from './spec-helpers';
 
 type Soup = Float32Array<ArrayBuffer>;
@@ -170,5 +171,37 @@ describe('reparación', () => {
     expect(cleaned).toHaveLength(car.length);
     expect(dropStand(car, 3.5)).toHaveLength(car.length);
     expect(openEdges(cleaned)).toBe(0);
+  });
+
+  it('el paso de rueda no atraviesa un capó bajo si las ruedas dejan libre el centro', () => {
+    // Capó a 16 mm con ruedas de 23: sin franja central, el cilindro asomaría por arriba.
+    const low = merge([box([140, 12, 60], [0, 10, 0])]);
+    const cut = (inner?: number) =>
+      buildModel({
+        body: low,
+        rebuild: false,
+        tools: [{ ...tool(42, 'arch', 70), ...(inner ? { inner } : {}) }],
+        hollow: null,
+        pieces: [],
+        fit: FILAMENT_FIT,
+        chassis: null,
+        interior: null,
+        led: null,
+      }).body;
+    const hood = (body: Soup) => {
+      const skin = new Skin(geometryFromPositions(body.slice()));
+      return skin.raycast(new Vector3(42.1, 100, 0.2), new Vector3(0, -1, 0))?.point.y ?? 0;
+    };
+    expect(hood(cut())).toBe(0);
+    expect(hood(cut(14))).toBeCloseTo(16, 3);
+  });
+
+  it('distingue una chapa al aire de la piel del coche', () => {
+    const car = merge([box([4, 20, 40], [-60, 30, 0]), box([100, 20, 40], [0, 10, 0])]);
+    const skin = new Skin(geometryFromPositions(car));
+    const [back, up] = [new Vector3(-1, 0, 0), new Vector3(0, 1, 0)];
+    // En BoxGeometry, los triángulos 2 y 3 son la cara -X.
+    expect(skin.isPlate(2, back, 6, [up])).toBe(true);
+    expect(skin.isPlate(14, back, 6, [up])).toBe(false);
   });
 });

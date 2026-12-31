@@ -15,6 +15,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     target: 'archivo',
     text: [
       'Elige el archivo .stl de un coche. Vale con ruedas o sin ellas, y no sale de tu ordenador.',
+      'Si no tienes ninguno, prueba con uno de los coches de ejemplo.',
       'Gira la vista arrastrando con el ratón y acércate con la rueda.',
     ],
     tip: (state) => (state.source() ? 'Modelo abierto. Pasa al siguiente.' : null),
@@ -31,7 +32,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     title: 'Pon el tamaño',
     target: 'escala',
     text: [
-      'Escribe la longitud del coche real en milímetros: viene en su ficha técnica. Un turismo mide unos 4500.',
+      'Escribe la longitud del coche real en milímetros: viene en su ficha técnica. Si no la sabes, prueba con «Buscar longitud».',
       'Deja 1:32, la escala habitual de Scalextric, salvo que quieras otra.',
     ],
   },
@@ -81,12 +82,12 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     title: 'Interior y luces',
     target: 'interior',
     text: [
-      'Añade una bandeja con piloto, que se ve a través de las lunas.',
+      'Añade una bandeja con piloto, que se ve a través de las lunas. Elige el tipo: de calle, de rally con o sin copiloto o de circuito.',
       'Si vas a poner LED, activa los alojamientos detrás de faros y pilotos.',
     ],
     tip: (state) =>
       state.openWheels()
-        ? 'En un fórmula no hace falta: el habitáculo ya está en el modelo.'
+        ? 'En un fórmula solo se genera el piloto, dentro del habitáculo del modelo.'
         : null,
   },
   {

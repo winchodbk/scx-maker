@@ -105,18 +105,32 @@ export function findOutside(
   const isOpen = arches.length > 0 && wells.length === 0;
   const opening = isOpen ? OPENING_OPEN : OPENING;
   if (!isOpen) closeFloor(grid, surface, wells, closed);
-  const highest = wells.some(({ mount }) => mount === 'covered') ? tops(grid, surface) : null;
+  const highest = wells.some(({ mount, inner = 0 }) => mount === 'covered' || inner > 1)
+    ? tops(grid, surface)
+    : null;
   wells.forEach((arch) => closeArch(grid, arch, thickness, highest, closed));
 
   const toWall = distanceToMask(grid, closed);
   const isAir = (i: number, y: number) => y >= ROWS_BELOW_BASE && closed[i] === 0;
+  // Un valle estrecho entre la cabina y una aleta está al aire aunque no llegue a `opening`.
+  const sky = new Uint8Array(closed.length);
+  for (let z = 0; z < nz; z++) {
+    for (let x = 0; x < nx; x++) {
+      for (let y = ny - 1; y >= 0; y--) {
+        const i = x + nx * (y + ny * z);
+        if (!isAir(i, y)) break;
+        sky[i] = 1;
+      }
+    }
+  }
   const outside = floodFill(
     grid,
     (x, y, z, i) => {
       const border = x === 0 || z === 0 || x === nx - 1 || z === nz - 1 || y === ny - 1;
       return border && isAir(i, y);
     },
-    (i, y) => isAir(i, y) && toWall[i] > opening / 2,
+    (i, y) =>
+      isAir(i, y) && (toWall[i] > opening / 2 || (sky[i] === 1 && toWall[i] > OPENING_OPEN / 2)),
   );
   // Se recupera el aire pegado a la piel, que queda más cerca que ese límite.
   spread(grid, outside, Math.ceil((0.75 * opening) / grid.cell), isAir);
@@ -197,7 +211,12 @@ export function createGrid(body: Float32Array, finest: number, baseHeight: numbe
   const side = OPENING / 2 + 2 * cell;
   return {
     cell,
-    origin: [min[0] - side, baseHeight - ROWS_BELOW_BASE * cell, min[2] - side],
+    // El pico evita que, en un coche simétrico, queden vértices justo en el plano medio.
+    origin: [
+      min[0] - side - 0.137 * cell,
+      baseHeight - ROWS_BELOW_BASE * cell,
+      min[2] - side - 0.137 * cell,
+    ],
     size: [count(0, 4), count(1, ROWS_BELOW_BASE + 2), count(2, 4)],
   };
 }
@@ -292,8 +311,10 @@ function closeArch(
 ): void {
   const { cell, origin, size } = grid;
   const across = arch.carAxis === 'x' ? 2 : 0;
-  // Carenada: solo hasta la cara de la rueda y solo bajo la aleta, que se conserva.
-  const covered = arch.mount === 'covered' ? highest : null;
+  // Carenada: solo hasta la cara de la rueda y solo bajo la aleta, que se conserva. En un
+  // paso de rueda pasa lo mismo con el capó que hay entre las dos ruedas.
+  const isCovered = arch.mount === 'covered';
+  const inner = arch.inner ?? 0;
   const [nx, ny, nz] = size;
   // Con margen, por si el cilindro no cubre del todo el hueco original.
   const radius = arch.diameter / 2 + thickness / 2;
@@ -303,10 +324,13 @@ function closeArch(
       for (let x = 0; x < nx; x++) {
         const along = alongFrom(grid, arch, x, z);
         if (along * along + dy * dy < radius * radius) {
-          if (covered) {
+          if (highest && (isCovered || inner > 1)) {
             const at = origin[across] + ((across === 0 ? x : z) + 0.5) * cell;
             const off = Math.abs(at - (across === 0 ? arch.center.x : arch.center.z));
-            if (off > arch.length / 2 || y > covered[x + nx * z]) continue;
+            const isUnderSkin = y <= highest[x + nx * z];
+            if (isCovered ? off > arch.length / 2 || !isUnderSkin : off < inner && !isUnderSkin) {
+              continue;
+            }
           }
           closed[x + nx * (y + ny * z)] = 1;
         }

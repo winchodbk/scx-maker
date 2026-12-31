@@ -4,6 +4,7 @@ import type { GuideStyle } from '../models/extras.model';
 import { type Brush, brush, subtract, union } from './brushes';
 import { quarterTurns, turn } from './car-axes';
 import { toTriangleSoup } from './mesh.utils';
+import { sealMesh } from './seal';
 
 const PLATE = 1.4;
 const PLATE_WIDTH = 9;
@@ -90,7 +91,7 @@ export function buildGuide(style: GuideStyle, profile: PartsProfile): Float32Arr
   );
   const solid = union(plate, blade, post);
   const pilot = cylinder(PILOT.diameter / 2, postTop - PILOT.depth, postTop + 1);
-  return toTriangleSoup(subtract(solid, ...slots, pilot).geometry);
+  return sealMesh(toTriangleSoup(subtract(solid, ...slots, pilot).geometry));
 }
 
 /** Prisma vertical a partir de su planta (x, z). */

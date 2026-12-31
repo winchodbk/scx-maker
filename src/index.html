@@ -5,9 +5,62 @@
     <title>SCX Maker</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <meta name="description" content="Convierte cualquier STL en un coche de slot imprimible" />
+    <meta name="theme-color" content="#15181d" />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <style>
+      /* Portada mientras se descarga la aplicación; Angular la sustituye al arrancar. */
+      .splash {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        height: 100dvh;
+        background: #15181d;
+        color: #e8eaee;
+        font:
+          600 15px system-ui,
+          sans-serif;
+      }
+      .splash path {
+        fill: none;
+        stroke: #3a404b;
+        stroke-width: 24;
+      }
+      .splash .run {
+        stroke: #ff8a3d;
+        stroke-width: 8;
+        stroke-linecap: round;
+        stroke-dasharray: 5 95;
+        animation: lap 2.4s linear infinite;
+      }
+      @keyframes lap {
+        to {
+          stroke-dashoffset: -100;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .splash .run {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <app-root></app-root>
+    <app-root>
+      <div class="splash">
+        <svg viewBox="0 0 320 150" width="320" height="150" aria-hidden="true">
+          <path
+            d="M288 75L286 89L279 102L270 112L257 119L244 122L229 122L216 118L203 112L191 104L180 95L170 85L160 75L150 65L140 55L129 45L117 38L104 31L90 28L76 28L62 31L50 38L40 48L34 61L32 75L34 89L41 102L50 112L63 119L76 122L91 122L104 118L117 112L129 104L140 95L150 85L160 75L170 65L180 55L191 45L203 38L216 31L230 28L244 28L258 31L270 38L280 48L286 61Z"
+          />
+          <path
+            class="run"
+            pathLength="100"
+            d="M288 75L286 89L279 102L270 112L257 119L244 122L229 122L216 118L203 112L191 104L180 95L170 85L160 75L150 65L140 55L129 45L117 38L104 31L90 28L76 28L62 31L50 38L40 48L34 61L32 75L34 89L41 102L50 112L63 119L76 122L91 122L104 118L117 112L129 104L140 95L150 85L160 75L170 65L180 55L191 45L203 38L216 31L230 28L244 28L258 31L270 38L280 48L286 61Z"
+          />
+        </svg>
+        <p>Preparando la pista…</p>
+      </div>
+    </app-root>
   </body>
 </html>

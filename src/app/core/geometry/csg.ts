@@ -23,13 +23,14 @@ import type {
 import type { PieceFit, SkinRegion } from '../models/piece.model';
 import { buildCavity } from './cavity';
 import { buildChassis } from './chassis';
-import { buildInterior } from './interior';
+import { buildFormulaDriver, buildInterior } from './interior';
 import { bridgeParts } from './join-parts';
 import { rebuildBody } from './rebuild';
 import type { Vec3 } from '../models/car.model';
 import { dropWheelDebris, keepLargestPart } from './loose-parts';
 import { geometryFromPositions, openEdges, toTriangleSoup } from './mesh.utils';
 import { offsetOutline } from './outline';
+import { sealMesh } from './seal';
 import { Skin, frameMatrix, isUnderRegion } from './skin';
 
 /** Parte de las paredes interiores que tiene que quedar tras el corte. */
@@ -44,18 +45,19 @@ const BOX_SEGMENTS = 16;
 
 /** Cilindro centrado en el origen, tumbado y perpendicular al largo del coche. */
 export function createCylinder(
-  tool: Pick<CylinderTool, 'diameter' | 'length' | 'carAxis' | 'mount' | 'wheelWidth'>,
+  tool: Pick<CylinderTool, 'diameter' | 'length' | 'carAxis' | 'mount' | 'wheelWidth' | 'inner'>,
 ): BufferGeometry {
   const radius = tool.diameter / 2;
   const roll = (length: number, at: number) =>
     new CylinderGeometry(radius, radius, length, RADIAL_SEGMENTS).translate(0, at, 0);
-  // Las ruedas descubiertas se quitan una a una: en medio está el morro.
-  const width = Math.min(tool.wheelWidth, tool.length / 2 - 0.1);
+  // Las ruedas se quitan una a una: en medio están el morro o el capó.
+  const isSplit = tool.mount === 'open' || (tool.mount === 'arch' && (tool.inner ?? 0) > 1);
+  const wanted = tool.mount === 'open' ? tool.wheelWidth : tool.length / 2 - (tool.inner ?? 0);
+  const width = Math.max(0.1, Math.min(wanted, tool.length / 2 - 0.1));
   const at = (tool.length - width) / 2;
-  const geometry =
-    tool.mount === 'open'
-      ? mergeGeometries([roll(width, at), roll(width, -at)])
-      : roll(tool.length, 0);
+  const geometry = isSplit
+    ? mergeGeometries([roll(width, at), roll(width, -at)])
+    : roll(tool.length, 0);
   if (tool.carAxis === 'x') {
     geometry.rotateX(Math.PI / 2);
   } else {
@@ -140,7 +142,7 @@ export function prepareModel(request: CsgRequest): PreparedModel | null {
             arches,
           )
         : new Float32Array(),
-    chassis: mechanics?.chassis ?? null,
+    chassis: mechanics?.chassis ? sealMesh(mechanics.chassis) : null,
     posts: mechanics?.posts.map((post) => toTriangleSoup(post.geometry)) ?? [],
     keepOut: mechanics && toTriangleSoup(mechanics.keepOut.geometry),
     carve: mechanics?.carve.map((part) => toTriangleSoup(part.geometry)) ?? [],
@@ -150,12 +152,31 @@ export function prepareModel(request: CsgRequest): PreparedModel | null {
 }
 
 /** Interior con piloto, si se ha pedido. */
-export function buildCabin(
-  { interior, led, pieces, fit, hollow }: CsgRequest,
-  { cavity, posts }: PreparedModel,
+export function buildCabin(request: CsgRequest, prepared: PreparedModel): InteriorResult | null {
+  const cabin = placeCabin(request, prepared);
+  return (
+    cabin && {
+      ...cabin,
+      tray: sealMesh(cabin.tray),
+      driver: cabin.driver && sealMesh(cabin.driver),
+    }
+  );
+}
+
+function placeCabin(
+  { body, chassis, interior, led, pieces, fit, hollow }: CsgRequest,
+  { cavity, posts, keepOut, rebuilt }: PreparedModel,
 ): InteriorResult | null {
   if (!interior) {
     return null;
+  }
+  if (interior.openWheels) {
+    return buildFormulaDriver(
+      rebuilt?.solid ?? body,
+      interior,
+      chassis ? [chassis.rearAxle, chassis.frontAxle] : [-40, 40],
+      keepOut ? [keepOut] : [],
+    );
   }
   const inside = new Skin(geometryFromPositions(cavity.slice()));
   const reach = -(hollow!.thickness + fit.flangeThickness);
@@ -197,7 +218,7 @@ export function buildShell(
   ];
   if (!hollow || !prepared) {
     const cut = cutters.length > 0 ? subtractBrushes(soupBrush(body), cutters) : body;
-    return { body: dropWheelDebris(cut, arches), warnings: [] };
+    return { body: sealMesh(dropWheelDebris(cut, arches)), warnings: [] };
   }
   const depth = prismDepth(hollow, fit);
   const holes = pieces.map((piece) => brush(createPrism(piece, 0, depth)));
@@ -230,8 +251,9 @@ export function buildShell(
     : { body: clean, bridges: [], loose: 0 };
   const additions = [...prepared.posts.map(soupBrush), ...bridges];
   return {
-    body:
+    body: sealMesh(
       additions.length > 0 ? toTriangleSoup(union(soupBrush(shell), ...additions).geometry) : shell,
+    ),
     warnings:
       loose > 0 ? [`Quedan ${loose} trozos sueltos en la carrocería: tendrás que pegarlos.`] : [],
   };
@@ -292,7 +314,9 @@ export function buildPieces(
     const limits = cutters.filter((cutter) => overlaps(cutter, filled));
     const tube = led?.pieces.includes(index) && ledTube(piece, fit, led.diameter, interior());
     if (!tube) {
-      return keepLargestPart(toTriangleSoup(subtract(filled, ...limits, ...beyond).geometry));
+      return sealMesh(
+        keepLargestPart(toTriangleSoup(subtract(filled, ...limits, ...beyond).geometry)),
+      );
     }
     // Donde va el LED la pestaña no se recorta por detrás: así sale el tubo de una pieza.
     // El fondo entra un poco en el tapón: queda una pared fina que deja pasar la luz.
@@ -314,7 +338,7 @@ export function buildPieces(
       const count = openEdges(next);
       if (count < seams) [best, seams] = [next, count];
     }
-    return best;
+    return sealMesh(best);
   });
 }
 

@@ -1,0 +1,73 @@
+:host {
+  display: grid;
+  gap: 8px;
+}
+
+summary {
+  cursor: pointer;
+}
+
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  gap: 8px;
+  margin-top: 10px;
+
+  button {
+    grid-column: 1 / -1;
+  }
+}
+
+input,
+button {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--field);
+}
+
+button {
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+p {
+  margin: 8px 0 0;
+}
+
+ul {
+  display: grid;
+  gap: 6px;
+  max-height: 240px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+small,
+.muted {
+  color: var(--muted);
+}
+
+.warning {
+  color: var(--accent);
+}
